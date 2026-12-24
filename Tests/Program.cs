@@ -8,6 +8,14 @@ static void Check(bool condition, string name)
     Console.WriteLine("PASS " + name);
 }
 
+var plugin = new Plugin();
+var assembly = typeof(Plugin).Assembly;
+var info = plugin.GetPluginInfo();
+Check(plugin.AssemblyFilePath == assembly.Location && plugin.DataFolderPath == Path.GetDirectoryName(assembly.Location),
+    "plugin assembly and data paths");
+Check(info.Version == assembly.GetName().Version && info.Id == plugin.Id && info.Name == plugin.Name,
+    "plugin catalog entry uses the assembly version and plugin identity");
+
 foreach (var (provider, id, key, value) in new[]
 {
     ("IMDb", "tt0111161", "Imdb", "tt0111161"),

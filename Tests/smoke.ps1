@@ -62,24 +62,42 @@ function Assert-Lookup($query, [object[]]$expected = @()) {
     Write-Output "PASS $query ($($result.TotalRecordCount) matches)"
 }
 
-try {
-    docker @compose up -d
-    if ($LASTEXITCODE) { throw 'Compose start failed' }
+function Wait-TestServer {
     $hostport = docker @compose port jellyfin 8096
     if ($LASTEXITCODE -or $hostport -notmatch '^127\.0\.0\.1:\d+$') { throw 'Expected a private test address' }
     $url = "http://$hostport"
-    Write-Output "Test project $project at $url"
-    $headers = @{Authorization='MediaBrowser Client="Smoke", Device="Test", DeviceId="lookup-test", Version="1.0"'}
-    $info = $null
     foreach ($attempt in 1..45) {
         try {
-            if ((Invoke-TestApi 'health') -eq 'Healthy') {
-                $info = Invoke-TestApi 'System/Info/Public'
-                if ($info.Id) { break }
-            }
+            if ((Invoke-TestApi 'health') -eq 'Healthy' -and (Invoke-TestApi 'System/Info/Public').Id) { return $url }
         } catch {}
         Start-Sleep 1
     }
+    throw "Jellyfin did not start at $url"
+}
+
+function Assert-PluginList {
+    $version = [Reflection.AssemblyName]::GetAssemblyName("$root/dist/Jellyfin.Plugin.ProviderLookup.dll").Version.ToString()
+    try {
+        $plugins = Invoke-TestApi 'Plugins'
+    } catch {
+        docker @compose logs jellyfin | Select-String 'BasePlugin\.|ProviderLookup|Provider Lookup|/Plugins"'
+        throw
+    }
+    $plugin = @($plugins | Where-Object Name -eq 'Provider Lookup')
+    if ($plugin.Count -ne 1 -or [guid]$plugin[0].Id -ne [guid]'64705d57-430e-46d4-970d-cc85cf32b838' -or
+        $plugin[0].Version -ne $version -or $plugin[0].Status -ne 'Active' -or !$plugin[0].CanUninstall) {
+        throw "Unexpected Provider Lookup entry in GET /Plugins: $(ConvertTo-Json $plugin)"
+    }
+    Write-Output "PASS GET /Plugins lists Provider Lookup $version as active and uninstallable"
+}
+
+try {
+    docker @compose up -d
+    if ($LASTEXITCODE) { throw 'Compose start failed' }
+    $headers = @{Authorization='MediaBrowser Client="Smoke", Device="Test", DeviceId="lookup-test", Version="1.0"'}
+    $url = Wait-TestServer
+    Write-Output "Test project $project at $url"
+    $info = Invoke-TestApi 'System/Info/Public'
     if (!$info.Id -or $info.StartupWizardCompleted) { throw 'Expected a fresh Jellyfin instance' }
     Write-Output "Jellyfin $($info.Version)"
     $null = Invoke-TestApi 'Startup/User'
@@ -94,6 +112,11 @@ try {
     Write-Output 'PASS Jellyfin OpenAPI registration'
     $admin = Invoke-TestApi 'Users/AuthenticateByName' @{Username='tester';Pw=$password}
     $headers.Authorization += ', Token="' + $admin.AccessToken + '"'
+    Assert-PluginList
+    docker @compose restart jellyfin
+    if ($LASTEXITCODE) { throw 'Jellyfin restart failed' }
+    $url = Wait-TestServer
+    Assert-PluginList
     $null = Invoke-TestApi 'Auth/Keys?app=lookup-test' @{}
     $key = (Invoke-TestApi 'Auth/Keys').Items | Where-Object AppName -eq 'lookup-test'
     if (!$key.AccessToken) { throw 'Missing test API key' }

@@ -15,6 +15,8 @@
   https://raw.githubusercontent.com/seancheung/jellyfin-plugin-provider-lookup/manifest/manifest.json
   ```
 
+**从 0.1.0 恢复** — 如果插件页打不开或 Provider Lookup 已被禁用，请停止 Jellyfin，把包含 `Jellyfin.Plugin.ProviderLookup.dll` 的旧插件目录整个移到 `plugins` 之外备份。将 0.1.1 或更高版本的 DLL 解压到新建的 `plugins/ProviderLookup/`，再启动 Jellyfin。旧目录中的 `meta.json` 可能记录了故障状态，请勿沿用。
+
 ## 查询
 
 ```http
@@ -72,7 +74,7 @@ curl -H "Authorization: MediaBrowser Token=\"$JELLYFIN_TOKEN\"" \
 ./Tests/smoke.ps1
 ```
 
-冒烟测试在本机回环地址启动隔离的 Jellyfin 实例，导入合成媒体，验证 OpenAPI 注册、直接命中、同号多项、类型筛选和用户权限。默认在结束时删除测试容器及其数据卷。
+冒烟测试在本机回环地址启动隔离的 Jellyfin 实例，检查首次启动和重启后的插件列表，并用合成媒体验证 OpenAPI 注册、直接命中、同号多项、类型筛选和用户权限。默认在结束时删除测试容器及其数据卷。
 
 ### 发布
 

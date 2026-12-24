@@ -15,6 +15,8 @@ Built for **Jellyfin Server 12.4.0**. No plugin configuration is required.
   https://raw.githubusercontent.com/seancheung/jellyfin-plugin-provider-lookup/manifest/manifest.json
   ```
 
+**Recovering from 0.1.0** — If the Plugins page fails to open or Jellyfin disabled Provider Lookup, stop Jellyfin and move the old folder containing `Jellyfin.Plugin.ProviderLookup.dll` outside `plugins` as a backup. Extract the DLL from 0.1.1 or later into a fresh `plugins/ProviderLookup/` folder and start Jellyfin. Leave the old `meta.json` in the backup because it may retain the failure status.
+
 ## Lookup
 
 ```http
@@ -72,7 +74,7 @@ Use PowerShell 7 and Docker running Linux containers. The build script runs the 
 ./Tests/smoke.ps1
 ```
 
-The smoke test starts an isolated Jellyfin instance on a loopback port and imports synthetic media. It checks OpenAPI registration, exact matches, ID collisions, type filters and user permissions. The test removes the container and its data volumes by default.
+The smoke test starts an isolated Jellyfin instance on a loopback port and checks the plugin list on first start and after a restart. It checks OpenAPI registration and uses synthetic media to test exact matches, ID collisions, type filters and user permissions. The test removes the container and its data volumes by default.
 
 ### Publish
 
