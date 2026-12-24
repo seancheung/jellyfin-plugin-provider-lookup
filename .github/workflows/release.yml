@@ -1,0 +1,96 @@
+name: Publish Jellyfin plugin
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: jellyfin-catalog
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.event.deleted == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Validate tag and build the release
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $tag = $env:GITHUB_REF_NAME
+          if ($tag -cnotmatch '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') {
+              throw "Expected a stable vMAJOR.MINOR.PATCH tag"
+          }
+          $version = $tag.Substring(1)
+          $asset = "Jellyfin.Plugin.ProviderLookup-$tag.zip"
+          dotnet run --project Tests -c Release "-p:Version=$version"
+          dotnet publish Jellyfin.Plugin.ProviderLookup -c Release --no-restore "-p:Version=$version" -o dist
+          Compress-Archive -LiteralPath dist/Jellyfin.Plugin.ProviderLookup.dll -DestinationPath $asset
+          ./scripts/Update-Manifest.ps1 -Tag $tag -Repository $env:GITHUB_REPOSITORY -Package $asset -Manifest "$env:RUNNER_TEMP/preview.json" -PublishedAt ([DateTimeOffset]::UtcNow)
+          "ASSET=$asset" >> $env:GITHUB_ENV
+
+      - name: Publish ZIP and retrieve the exact release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          if ! gh release view "$tag" --json id > /dev/null; then
+            gh release create "$tag" "$ASSET" --verify-tag --generate-notes --title "Provider Lookup $tag"
+          fi
+          gh release view "$tag" --json body,publishedAt,isDraft,isPrerelease > "$RUNNER_TEMP/release.json"
+          gh release download "$tag" --pattern "$ASSET" --dir "$RUNNER_TEMP/published"
+
+      - name: Open the catalog branch or start a separate history
+        shell: bash
+        run: |
+          set -euo pipefail
+          catalog="$RUNNER_TEMP/catalog"
+          ref=$(git ls-remote --heads origin refs/heads/manifest)
+          if [[ -n "$ref" ]]; then
+            git fetch --no-tags origin refs/heads/manifest
+            git worktree add --detach "$catalog" FETCH_HEAD
+            test -f "$catalog/manifest.json"
+          else
+            git worktree add --orphan -b manifest "$catalog"
+          fi
+
+      - name: Update Jellyfin catalog
+        shell: pwsh
+        run: |
+          $release = Get-Content -Raw "$env:RUNNER_TEMP/release.json" | ConvertFrom-Json
+          if ($release.isDraft -or $release.isPrerelease -or !$release.publishedAt) { throw 'Expected a published stable release' }
+          $params = @{
+              Tag = $env:GITHUB_REF_NAME
+              Repository = $env:GITHUB_REPOSITORY
+              Package = "$env:RUNNER_TEMP/published/$env:ASSET"
+              Manifest = "$env:RUNNER_TEMP/catalog/manifest.json"
+              PublishedAt = $release.publishedAt
+              Changelog = $release.body
+          }
+          ./scripts/Update-Manifest.ps1 @params
+
+      - name: Commit only the manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          catalog="$RUNNER_TEMP/catalog"
+          git -C "$catalog" add -- manifest.json
+          if git -C "$catalog" diff --cached --quiet; then
+            echo "Catalog already up to date"
+            exit 0
+          fi
+          git -C "$catalog" -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Publish $GITHUB_REF_NAME"
+          git push origin "$(git -C "$catalog" rev-parse HEAD):refs/heads/manifest"

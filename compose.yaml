@@ -1,0 +1,13 @@
+services:
+  jellyfin:
+    image: jellyfin/jellyfin:12.4
+    ports:
+      - "127.0.0.1::8096"
+    volumes:
+      - ./dist/Jellyfin.Plugin.ProviderLookup.dll:/config/plugins/ProviderLookup/Jellyfin.Plugin.ProviderLookup.dll:ro
+      - ./.test/media:/media:ro
+      - config:/config
+      - cache:/cache
+volumes:
+  config:
+  cache:

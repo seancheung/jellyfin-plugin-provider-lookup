@@ -1,0 +1,5 @@
+*
+!Jellyfin.Plugin.ProviderLookup/
+!Jellyfin.Plugin.ProviderLookup/**
+**/obj
+**/bin

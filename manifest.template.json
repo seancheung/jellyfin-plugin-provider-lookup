@@ -1,0 +1,11 @@
+[
+  {
+    "name": "Provider Lookup",
+    "guid": "64705d57-430e-46d4-970d-cc85cf32b838",
+    "overview": "Find library items by IMDb, TMDb, TVDb or other external IDs.",
+    "description": "Adds an authenticated API for exact provider ID lookups. Returns matching Jellyfin items with their provider IDs and supports filtering by item type.",
+    "owner": "seancheung",
+    "category": "General",
+    "versions": []
+  }
+]

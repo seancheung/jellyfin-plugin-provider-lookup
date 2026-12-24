@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Jellyfin.Plugin.ProviderLookup/Jellyfin.Plugin.ProviderLookup.csproj" />
+  <Project Path="Tests/Tests.csproj" />
+</Solution>
