@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "0.1.1.0",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/seancheung/jellyfin-plugin-provider-lookup/releases/download/v0.1.1/Jellyfin.Plugin.ProviderLookup-v0.1.1.zip",
+        "checksum": "c5b7ca9969c8ffbfc7864dd210a637b5",
+        "timestamp": "2026-12-24T12:27:13Z",
+        "changelog": "**Full Changelog**: https://github.com/seancheung/jellyfin-plugin-provider-lookup/compare/v0.1.0...v0.1.1"
+      },
+      {
         "version": "0.1.0.0",
         "targetAbi": "12.4.0.0",
         "sourceUrl": "https://github.com/seancheung/jellyfin-plugin-provider-lookup/releases/download/v0.1.0/Jellyfin.Plugin.ProviderLookup-v0.1.0.zip",
